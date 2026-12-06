@@ -1,0 +1,4 @@
+-- Historical migration ledger marker: rollback_invitation_auto_activation.
+-- Supabase records this version, but does not expose its original SQL body.
+-- The effective final behavior is pending membership until Platform Owner
+-- approval. This no-op marker preserves ledger ordering without inventing SQL.

@@ -1,0 +1,42 @@
+# Local Supabase project layout for PERFORMANCE SPORTIVE.
+# Contains NO project reference, anon key, service-role key, domain or secret.
+# The real project is configured only in the Supabase dashboard. Never place a
+# service-role key, SMTP password or any secret in this file or in the client.
+
+project_id = "performance-sportive-local-preparation"
+
+[api]
+port = 54321
+# LOCAL CLI ONLY. `app` must be exposed for PostgREST to reach app.* RPCs.
+# This file does not change the hosted project's Data API settings; verify
+# Settings > API > Exposed schemas separately (not verified in this mission).
+schemas = ["public", "app"]
+
+[db]
+port = 54322
+
+[studio]
+port = 54323
+
+[storage]
+file_size_limit = "8MiB"
+
+[functions.invitation-email]
+verify_jwt = true
+
+[functions.invitation-expiry]
+verify_jwt = true
+
+[functions.membership-decision]
+verify_jwt = true
+
+[functions.account-management]
+verify_jwt = true
+
+# Required function secrets (set with `supabase secrets set` in the dashboard or
+# CLI; never commit their values):
+#   SUPABASE_URL                  - provided automatically by Supabase
+#   SUPABASE_ANON_KEY             - provided automatically by Supabase
+#   SUPABASE_SERVICE_ROLE_KEY     - provided automatically by Supabase
+#   APP_URL                       - public application origin (redirect target)
+#   ALLOWED_ORIGINS               - optional comma-separated CORS allowlist
