@@ -1,0 +1,83 @@
+name: Safely import source ZIP
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/import-source-zip.yml"
+permissions:
+  contents: write
+concurrency:
+  group: safe-source-zip-import
+  cancel-in-progress: false
+jobs:
+  import-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Validate and extract archive additively
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="PERFORMANCE-SPORTIVE-FINAL.zip"
+          test -f "$archive"
+          unzip -tq "$archive"
+          if unzip -Z1 "$archive" | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
+            echo "Unsafe path found in ZIP; refusing extraction."
+            exit 1
+          fi
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          unzip -q "$archive" -d "$tmp"
+          find "$tmp" -type f -print0 | while IFS= read -r -d '' file; do
+            rel="${file#"$tmp"/}"
+            case "$rel" in
+              .git/*|*/.git/*|node_modules/*|*/node_modules/*|dist/*|*/dist/*|build/*|*/build/*)
+                echo "SKIP generated/dependency path: $rel"
+                continue
+                ;;
+            esac
+            base="${rel##*/}"
+            case "$base" in
+              .env|.env.*)
+                if [ "$base" != ".env.example" ]; then
+                  echo "SKIP environment file: $rel"
+                  continue
+                fi
+                ;;
+            esac
+            target="$GITHUB_WORKSPACE/$rel"
+            mkdir -p "$(dirname "$target")"
+            if [ -e "$target" ]; then
+              echo "PRESERVE existing: $rel"
+            else
+              cp -- "$file" "$target"
+              echo "ADD: $rel"
+            fi
+          done
+      - name: Verify application manifests
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f package.json
+          test -f package-lock.json
+          node -e "const p=require('./package.json'); console.log('package:',p.name||'(unnamed)'); console.log('scripts:',JSON.stringify(p.scripts||{})); if(!p.scripts||!p.scripts.build) process.exit(2)"
+      - name: Install and build
+        run: |
+          npm ci
+          npm run build
+      - name: Commit newly added source files and workflow repair
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "Import application source additively and verify production build"
+          git push origin HEAD:main

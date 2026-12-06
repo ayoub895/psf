@@ -1,0 +1,51 @@
+name: Verify PERFORMANCE SPORTIVE
+
+# Prepared locally; takes effect only after the repository owner pushes it.
+# Branch protection / required checks must still be configured in GitHub
+# Settings by the repository owner — this file alone does not enable them.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Tests, static checks and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install dependencies (locked)
+        run: npm ci
+
+      - name: Unit and integration tests
+        run: npm test
+
+      - name: Static verification
+        run: npm run verify:static
+
+      - name: Supabase static checks
+        run: npm run test:supabase
+
+      - name: Production build
+        run: npm run build
+
+      - name: Verify distribution integrity
+        run: npm run verify:dist
+
+      - name: Verify release assets
+        run: npm run verify:release
